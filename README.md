@@ -129,7 +129,56 @@ src/
 e2e/                    Masaüstü ve mobil tarayıcı testleri
 ```
 
-## GitHub ve Vercel
+## Cloudflare Workers ile GitHub'dan yayınlama
+
+Cloudflare'da **Set up your application** ekranında **Deploy command** ve **Preview command** alanları görünüyorsa Workers üzerinden Git bağlantılı yayın kuruyorsun. Bu kurulum da desteklenir; uygulama yalnızca statik dosyalarını sunar, sunucu kodu veya veritabanı eklenmez.
+
+Repo kökündeki `wrangler.jsonc`, derlemenin ürettiği `dist/` klasörünü yayınlar ve `single-page-application` ayarıyla React Router iç yollarının yenilenmesini destekler. `public/_headers` dosyasındaki güvenlik başlıkları da statik dosyalarla birlikte kullanılır.
+
+GitHub'daki bağlı üretim dalında `wrangler.jsonc`, `.node-version` ve `public/_headers` dosyalarının bulunduğundan emin ol. Bilgisayardaki değişikliklerin Cloudflare tarafından görülmesi için GitHub'a gönderilmiş olması gerekir.
+
+| Cloudflare form alanı          | Değer                                                           |
+| ------------------------------ | --------------------------------------------------------------- |
+| Project name                   | `search-spiral-breaker`                                         |
+| Build command                  | `npm run build`                                                 |
+| Deploy command                 | `npx wrangler deploy`                                           |
+| Preview command                | `npx wrangler preview`                                          |
+| Path                           | `/` — repo kökü                                                 |
+| API token                      | `Create new token` — Cloudflare'ın otomatik oluşturduğu seçenek |
+| API token name                 | Örneğin `search-spiral-breaker-builds`                          |
+| Variable name / Variable value | Boş; uygulama için ortam değişkeni gerekmez                     |
+
+Dosyalar GitHub'a gönderildikten sonra **Deploy** ile yayınlamayı başlatabilirsin. Başarılı yayın sonrasında Cloudflare'ın gösterdiği `workers.dev` adresini kullan. Cloudflare token oluşturmayı kendisi yönetir; bu token'ı uygulama koduna veya repoya yazma.
+
+Workers kullanırken ZIP paketini yüklemek gerekmez; Cloudflare repoyu derleyip `dist/` çıktısını yayınlar. Aşağıdaki Pages seçenekleri alternatif kurulumlardır.
+
+## Cloudflare Pages ile yayınlama
+
+Uygulama Cloudflare Pages üzerinde statik dosyalar olarak yayınlanır. Backend veya Pages Functions gerekmez. Üretim derlemesi `dist/` klasörüdür.
+
+### Doğrudan ZIP yükleme — GitHub gerektirmez
+
+Bu çalışma için hazırlanmış paket: `artifacts/search-spiral-breaker-cloudflare.zip`.
+
+1. Cloudflare hesabında **Workers & Pages** bölümünü açıp **Pages** için bir **Direct Upload** projesi oluştur.
+2. Proje adını belirle ve hazır ZIP dosyasını yükle. ZIP'in kökünde `index.html`, `_headers`, `favicon.svg` ve `assets/` bulunur.
+3. Yayınlamayı tamamla. Cloudflare'ın verdiği `*.pages.dev` adresini aç ve QR kodunda bu adresi kullan. İstersen projenin alan adı ayarlarından kendi alan adını da bağlayabilirsin.
+4. Kod değişikliklerinden sonra yeniden `npm run build` çalıştırıp güncel `dist/` klasörünü veya içeriğinin ZIP'ini aynı projeye yeni dağıtım olarak yükle.
+
+Yeni ZIP'i PowerShell ile üretmek için, başarılı bir `npm run build` sonrasında:
+
+```powershell
+New-Item -ItemType Directory -Path artifacts -Force | Out-Null
+Compress-Archive -Path dist/* -DestinationPath artifacts/search-spiral-breaker-cloudflare.zip -Force
+```
+
+Kaynak kod klasörünü, `node_modules/` klasörünü veya `.tools/` klasörünü yükleme; yalnızca derlenmiş `dist/` içeriği yayınlanır. Uygulama kayıtları tarayıcı depolamasındadır ve bu pakete dahil değildir.
+
+Doğrudan yükleme ve Git bağlantısı farklı proje kurulumlarıdır. Sonradan Git üzerinden otomatik dağıtım istiyorsan, bunun için ayrı bir Git bağlantılı Pages projesi oluşturabilirsin.
+
+Resmî yönerge: [Cloudflare Pages Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/).
+
+### GitHub üzerinden otomatik yayınlama
 
 Kendi boş GitHub reponu oluşturduktan sonra:
 
@@ -142,17 +191,24 @@ git remote add origin https://github.com/KULLANICI/REPO.git
 git push -u origin main
 ```
 
-Vercel’de **Add New → Project** ile repoyu içe aktar:
+Cloudflare hesabında **Workers & Pages → Pages** altında Git deposundan proje oluştur ve GitHub reponu bağla:
 
-| Ayar                  | Değer                        |
-| --------------------- | ---------------------------- |
-| Framework             | Vite                         |
-| Install               | `npm ci`                     |
-| Build                 | `npm run build`              |
-| Output                | `dist`                       |
-| Node.js               | 24.x veya desteklenen ≥22.12 |
-| Environment variables | Gerekmiyor                   |
+| Ayar                        | Değer                                 |
+| --------------------------- | ------------------------------------- |
+| Framework preset            | React (Vite); listede yoksa özel ayar |
+| Production branch           | `main`                                |
+| Build command               | `npm run build`                       |
+| Build output directory      | `dist`                                |
+| Root directory              | Repo kökü                             |
+| Node.js                     | `.node-version` dosyasında 24         |
+| Uygulama ortam değişkenleri | Gerekmiyor                            |
 
-`vercel.json`, SPA fallback ve güvenlik başlıklarını tanımlar. `/app/program/4` gibi iç yollar yenilendiğinde `index.html` açılır. Dosya, üretimde dış bağlantılara otomatik veri gönderimini kısıtlayan bir Content Security Policy içerir. Site HTTPS üzerinde çalışır. QR kodu yayınlanan karşılama adresine yönlendirilebilir.
+Cloudflare bağımlılıkları kurup projeyi derler. Bağlanan üretim dalına gönderilen değişiklikler yeni dağıtımları tetikler. [Cloudflare derleme ayarları](https://developers.cloudflare.com/pages/configuration/build-configuration/).
 
-Bu çalışma yerelde geliştirilmiştir; GitHub’a yükleme veya Vercel hesabında yayınlama otomatik yapılmamıştır. Başka bir statik barındırma sağlayıcısında bütün uygulama yollarını `index.html` dosyasına yönlendiren SPA fallback eklenmelidir.
+### Yönlendirme ve güvenlik başlıkları
+
+Cloudflare Pages, statik dosya bulunmayan yollar için kökteki `index.html` dosyasını sunarak React Router yönlendirmelerini destekler. Böylece `/app/program/4` gibi iç yolları yenilemek uygulamayı açar. Bu proje kök `404.html` üretmez; böyle bir dosya eklemek Pages'in varsayılan SPA davranışını kapatır. Ayrı bir `_redirects` dosyası gerekmez. [Cloudflare Pages SPA davranışı](https://developers.cloudflare.com/pages/configuration/serving-pages/).
+
+`public/_headers` dosyası derlemede `dist/_headers` olarak kopyalanır. Cloudflare bunu güvenlik başlıkları olarak uygular. Dış kaynaklara otomatik istekleri sınırlandıran Content Security Policy, çerçeveleme engeli, MIME koruması ve gizlilik başlıkları bu dosyada tanımlıdır. [Cloudflare özel başlıklar](https://developers.cloudflare.com/pages/configuration/headers/).
+
+Bu çalışma yerelde geliştirilip paketlenmiştir; Cloudflare hesabında henüz canlı yayın oluşturulmamıştır. Canlı doğrulamada ana sayfayı, demo akışını, bir iç sayfayı yenilemeyi ve tarayıcı ağ panelinde güvenlik başlıklarını kontrol et. Başka bir statik barındırma sağlayıcısında uygun SPA fallback ayarı yapılmalıdır.
