@@ -16,14 +16,11 @@ const AssessmentPage = lazy(() => import('./features/assessments/AssessmentPage'
 const KnowledgePage = lazy(() => import('./pages/KnowledgePage'))
 const SettingsPage = lazy(() => import('./pages/SettingsPage'))
 
-function RouteAnnouncer() {
+function RouteFocus() {
   const location = useLocation()
   useEffect(() => {
     const timer = setTimeout(() => {
       const heading = document.querySelector('h1')
-      document.title = heading
-        ? `${heading.textContent} · Search Spiral Breaker`
-        : 'Search Spiral Breaker'
       if (!location.hash) {
         window.scrollTo(0, 0)
         heading?.focus({ preventScroll: true })
@@ -37,7 +34,7 @@ export default function App() {
   return (
     <AppProvider>
       <BrowserRouter>
-        <RouteAnnouncer />
+        <RouteFocus />
         <Suspense
           fallback={
             <div className="loading-state" role="status">
